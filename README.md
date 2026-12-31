@@ -113,7 +113,7 @@ LATENCY_DRIVER/
 
 ### Flash the STM32 stimulus
 
-Open `latency/` in STM32CubeIDE, then **Project → Clean**, **Build**, **Flash/Run** onto the Nucleo-F446RE. You only need this to run bursts.
+Open `irq_generator/` in STM32CubeIDE, then **Project → Clean**, **Build**, **Flash/Run** onto the Nucleo-F446RE. You only need this to run bursts.
 
 ### Apply the device tree overlay (on the Nano)
 
