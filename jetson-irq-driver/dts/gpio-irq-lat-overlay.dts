@@ -1,0 +1,15 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			gpio-irq-lat {
+				compatible = "shaurya,gpio-irq-lat";
+				irq-gpios = <&gpio 15 0>;
+				status = "okay";
+			};
+		};
+	};
+};

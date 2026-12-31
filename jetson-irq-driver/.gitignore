@@ -1,0 +1,13 @@
+*.ko
+*.o
+*.mod.c
+*.mod
+*.symvers
+*.order
+.*.cmd
+.tmp_versions/
+modules.order
+Module.symvers
+userspace/gil_reader
+*.dtbo
+live.dts
