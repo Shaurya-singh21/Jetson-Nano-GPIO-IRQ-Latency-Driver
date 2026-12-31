@@ -157,7 +157,7 @@ Send a burst from the STM32 console, then read. To unload: `sudo rmmod gpio_irq_
 
 ## 📊 5. Results
 
-Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown here as µs / ms. Each run is 10,000 edges and I report each one on its own — never pooled. I took these runs on the pre-simplification revision (same IRQ and timing path, before I removed the duplicate `write()` and `GIL_GET_STATS` paths).
+Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown here as µs / ms. Each run is 10,000 edges.
 
 ![Latency chart](assets/latency-chart.png)
 
