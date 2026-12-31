@@ -66,12 +66,16 @@ STM32 PA8 / D7 ─[1 kΩ]─> Nano pin 18 (PB.07, line 15)
   ─> gil_reader
 ```
 
+![Flowchart](assets/flowchart.png)
+
 ## 🔌 2. Hardware & Wiring
 
 | Signal   | STM32F446RE                           | Wiring               | Jetson Nano (J41)       |
 | -------- | ------------------------------------- | -------------------- | ----------------------- |
 | Stimulus | PA8 / D7, 3.3 V push-pull, idles HIGH | 1 kΩ series resistor | Pin 18 (PB.07, line 15) |
 | Ground   | GND                                   | Direct wire          | Pin 20 (or pin 6)       |
+
+![Wiring](assets/wiring-photo.png)
 
 - **3.3 V only.** Never put 5 V on pin 18.
 - **Pin 18 must be a GPIO input before the driver loads.** Its alternate function is SPI2_CS0, so if the pinmux says SPI, the IRQ never fires. I set it to GPIO in the device tree first.
@@ -155,6 +159,8 @@ Send a burst from the STM32 console, then read. To unload: `sudo rmmod gpio_irq_
 
 Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown here as µs / ms. Each run is 10,000 edges and I report each one on its own — never pooled. I took these runs on the pre-simplification revision (same IRQ and timing path, before I removed the duplicate `write()` and `GIL_GET_STATS` paths).
 
+![Latency chart](assets/latency-chart.png)
+
 | Run        | Conditions                                       |  count | stored | dropped |     min |   median |      p95 |      max |     mean |
 | ---------- | ------------------------------------------------ | -----: | -----: | ------: | ------: | -------: | -------: | -------: | -------: |
 | Run 1      | 10,000 @ 500 Hz, load 0.00 → 0.66                | 10,000 | 10,000 |       0 | 18.2 µs | 321.5 µs | 381.2 µs | 762.9 µs | 227.3 µs |
@@ -165,7 +171,7 @@ Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown
 
 Other checks, all on the final simplified build unless I say otherwise:
 
-### Now how to read these numbers
+### How to read these numbers
 
 Each number is the time from the hard IRQ handler to the threaded handler starting, for one pulse. 10,000 pulses, 10,000 numbers. The table summarises them.
 
