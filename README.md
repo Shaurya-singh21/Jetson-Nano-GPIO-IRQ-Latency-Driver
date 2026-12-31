@@ -1,8 +1,8 @@
 # 🛠️ Jetson Nano GPIO IRQ Latency Driver
 
-**Measure how fast a GPIO interrupt wakes up its threaded handler — on real hardware.**
+**I wanted to know how fast a GPIO interrupt wakes up its threaded handler — on real hardware, not in theory.**
 
-An STM32F446RE sends pulses to a Jetson Nano. The Nano runs a small Linux kernel driver that timestamps each falling edge in the hard IRQ handler, then timestamps again when the threaded handler starts. The gap between the two is the latency. A small userspace program reads the results.
+So I built this: an STM32F446RE sends pulses to my Jetson Nano, and a small Linux kernel driver I wrote timestamps each falling edge in the hard IRQ handler, then timestamps again when the threaded handler starts. The gap between the two is the latency. A small userspace program I wrote reads the results.
 
 ![Jetson Nano](https://img.shields.io/badge/Board-Jetson%20Nano-76B900?logo=nvidia&logoColor=white)
 ![Kernel](https://img.shields.io/badge/Kernel-4.9.337--tegra-333333)
@@ -13,11 +13,11 @@ An STM32F446RE sends pulses to a Jetson Nano. The Nano runs a small Linux kernel
 
 ## ✨ Highlights
 
-- **Real hardware, real numbers** — every result below was measured on a Jetson Nano with an STM32 sending the pulses. No simulated data.
-- **Threaded IRQ, done properly** — the hard handler only takes a timestamp and wakes the thread. All the work happens in the threaded handler, where sleeping is allowed.
-- **One path per job** — `read()` gives you the stats, `ioctl(GIL_RESET)` resets them. No duplicate ways to do the same thing.
+- **Real hardware, real numbers** — I measured every result below on my Jetson Nano with an STM32 sending the pulses. No simulated data.
+- **Threaded IRQ, done properly** — my hard handler only takes a timestamp and wakes the thread. All the work happens in the threaded handler, where sleeping is allowed.
+- **One path per job** — `read()` gives you the stats, `ioctl(GIL_RESET)` resets them. I removed the duplicate ways to do the same thing.
 - **10,000 samples per run** — min, median, p95, max and mean, over 10,000 edges, repeated three times plus a loaded run and a 1 kHz soak.
-- **Honest about what it does not measure** — this is hard-IRQ to threaded-handler start, not pin-edge to handler. The limits are listed, not hidden.
+- **I am honest about what this does not measure** — this is hard-IRQ to threaded-handler start, not pin-edge to handler. I listed the limits instead of hiding them.
 
 ### 📊 At a glance
 
@@ -41,6 +41,7 @@ An STM32F446RE sends pulses to a Jetson Nano. The Nano runs a small Linux kernel
 3. [Repository Structure](#-3-repository-structure)
 4. [Build & Run](#-4-build--run)
 5. [Results](#-5-results)
+   - [Conclusion — so, is it fast enough?](#-conclusion--so-is-it-fast-enough)
 6. [Interface](#-6-interface)
 7. [Limitations & Open Unknowns](#-7-limitations--open-unknowns)
 8. [Skills Demonstrated](#-8-skills-demonstrated)
@@ -49,12 +50,12 @@ An STM32F446RE sends pulses to a Jetson Nano. The Nano runs a small Linux kernel
 
 ## 🏗️ 1. How It Works
 
-A pulse falls on pin 18. The GPIO controller raises IRQ 114. Two timestamps are taken:
+A pulse falls on pin 18. The GPIO controller raises IRQ 114. I take two timestamps:
 
 1. **Hard IRQ handler** — runs in interrupt context, cannot sleep. It only records `ktime_get()` and wakes the thread.
 2. **Threaded handler** — runs in process context, can sleep. It records `ktime_get()` again. The difference is one latency sample.
 
-Samples go into a 10,000-entry buffer. When the buffer is full, new edges still count, but the oldest samples stay — `count` and `overflow` keep going up, `stored` stops at 10,000.
+I store the samples in a 10,000-entry buffer. When the buffer is full, new edges still count, but the oldest samples stay — `count` and `overflow` keep going up, `stored` stops at 10,000.
 
 ```
 STM32 PA8 / D7 ─[1 kΩ]─> Nano pin 18 (PB.07, line 15)
@@ -73,7 +74,7 @@ STM32 PA8 / D7 ─[1 kΩ]─> Nano pin 18 (PB.07, line 15)
 | Ground   | GND                                   | Direct wire          | Pin 20 (or pin 6)       |
 
 - **3.3 V only.** Never put 5 V on pin 18.
-- **Pin 18 must be a GPIO input before the driver loads.** Its alternate function is SPI2_CS0, so if the pinmux says SPI, the IRQ never fires. Set it to GPIO in the device tree first.
+- **Pin 18 must be a GPIO input before the driver loads.** Its alternate function is SPI2_CS0, so if the pinmux says SPI, the IRQ never fires. I set it to GPIO in the device tree first.
 - **STM32 serial console:** USART2, 115200 8N1. Send `1` for 100 edges @ 500 Hz, `2` for 1,000, `3` for 10,000, `4` for 10,100, `5` for 10,000 @ 1 kHz, `s` to stop.
 
 ## 📂 3. Repository Structure
@@ -84,7 +85,7 @@ LATENCY_DRIVER/
 ├── .env.example               # Copy to .env, fill in your own Nano details
 ├── .gitignore
 ├── jetson-irq-driver/
-│   ├── README.md              # Driver-only quick reference
+│   ├── README.md              # Points to the root README
 │   ├── driver/
 │   │   ├── gpio_irq_lat.c     # Platform + miscdevice IRQ latency driver
 │   │   ├── gpio_irq_lat.h     # GIL_RESET ioctl
@@ -104,13 +105,11 @@ LATENCY_DRIVER/
     └── .gitignore
 ```
 
-What is **not** in this repo, on purpose: the `evidence/` folder (raw terminal captures). It lives only on my machine — see section 7 for why, and how to make a clean copy if you share it.
-
 ## 💻 4. Build & Run
 
 ### Flash the STM32 stimulus
 
-Open `latency/` in STM32CubeIDE, then **Project → Clean**, **Build**, **Flash/Run** onto the Nucleo-F446RE. Only needed to run bursts.
+Open `latency/` in STM32CubeIDE, then **Project → Clean**, **Build**, **Flash/Run** onto the Nucleo-F446RE. You only need this to run bursts.
 
 ### Apply the device tree overlay (on the Nano)
 
@@ -154,7 +153,7 @@ Send a burst from the STM32 console, then read. To unload: `sudo rmmod gpio_irq_
 
 ## 📊 5. Results
 
-Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown here as µs / ms. Each run is 10,000 edges and is reported on its own — never pooled. These runs were taken on the pre-simplification revision (same IRQ and timing path, before the duplicate `write()` and `GIL_GET_STATS` paths were removed).
+Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown here as µs / ms. Each run is 10,000 edges and I report each one on its own — never pooled. I took these runs on the pre-simplification revision (same IRQ and timing path, before I removed the duplicate `write()` and `GIL_GET_STATS` paths).
 
 | Run        | Conditions                                       |  count | stored | dropped |     min |   median |      p95 |      max |     mean |
 | ---------- | ------------------------------------------------ | -----: | -----: | ------: | ------: | -------: | -------: | -------: | -------: |
@@ -164,7 +163,45 @@ Metric: **hard-IRQ timestamp → threaded-handler start**, in nanoseconds, shown
 | Loaded     | 10,000 @ 500 Hz, 4× `yes > /dev/null`, load 1.15 | 10,000 | 10,000 |       0 |  4.0 µs |   5.2 µs | 370.8 µs | 805.9 µs | 125.9 µs |
 | 1 kHz soak | 10,000 @ 1 kHz, load 0.31                        | 10,000 |  9,999 |       1 |  4.7 µs |  58.5 µs | 119.1 µs | 705.7 µs |  70.6 µs |
 
-Other checks, all on the final simplified build unless noted:
+Other checks, all on the final simplified build unless I say otherwise:
+
+### Now how to read these numbers
+
+Each number is the time from the hard IRQ handler to the threaded handler starting, for one pulse. 10,000 pulses, 10,000 numbers. The table summarises them.
+
+- **min — the best case.** The fastest single edge. Mostly useless on its own. It only tells you the floor — the driver can never be faster than this.
+- **median — the typical edge.** Half the edges were faster than this, half were slower. This is the number to quote first. If someone asks "how fast is it?", I answer with the median.
+- **p95 — the number that matters for real work.** 95% of edges were faster than this, 5% were slower. For anything real-time, p95 is the real answer, not the median or the mean. A motor controller that misses its deadline 5% of the time is a broken controller.
+- **max — the worst edge I saw in 10,000.** One bad spike. In Run 3 it was 6.38 ms — that one edge took 6 ms to wake the thread. I do not average it away, and I do not panic about it either. I ask: how often does it happen? Once in 10,000 here.
+- **mean — the average.** The least useful number here. One 6.38 ms spike pulls the mean up a lot, even though 9,999 edges were fine. I never quote the mean alone.
+- **dropped — edges lost.** An edge arrived while the previous one was still being handled, so I counted it and threw it away. Run 3 lost 3 out of 10,000. That is 0.03%.
+- **stored / overflow — buffer full.** My buffer holds 10,000 samples. If more edges arrive, `stored` stays at 10,000 and `overflow` counts the extra. My 10,100-edge test showed this: `stored=10,000`, `overflow=100`.
+
+> [!IMPORTANT]
+>
+> ## ✅ Conclusion — so, is it fast enough?
+>
+> **Typical edge: 90–360 µs. 95% of edges: under ~390 µs. Worst edge I saw: 6.38 ms, once in 10,000.**
+>
+> | Your deadline | Verdict                                                         |
+> | ------------- | --------------------------------------------------------------- |
+> | 1 ms          | **Yes, mostly** — p95 (390 µs) passes, max fails once in 10,000 |
+> | 500 µs        | **Yes, mostly** — p95 passes, median sometimes does not         |
+> | 100 µs        | **No** — even the typical edge is too slow                      |
+>
+> That is the whole answer this project gives you. Everything else in this README is how I got to it.
+>
+> **How I compare runs:** I compare median and p95 across runs, not max and not mean. Max is one spike, mean is dragged by it. Run 2 looks fastest on median (88 µs) and Run 1 slowest (321 µs), but their p95 is almost the same (362 vs 381 µs) — so in practice they behaved the same for 95% of edges.
+>
+> **Why I bothered measuring this at all:**
+>
+> - **To answer one question: is Linux fast enough for this job?** A bare-metal STM32 answers an interrupt in microseconds, every time. Linux does not — it schedules, it sleeps, other things run first. These numbers tell me how much that costs. If my job needs an answer within 1 ms, p95 at ~390 µs says yes, mostly. If it needs an answer within 100 µs, the same numbers say no.
+> - **To pick hard IRQ vs threaded IRQ.** The hard handler is fast but cannot sleep or do real work. The threaded handler can do real work but wakes up late. The gap between them — this number — is the price of using a threaded handler. Now I know the price: typically 90–360 µs.
+> - **To set a deadline I can defend.** "It takes about 300 µs" is a guess. "p95 is 390 µs over 10,000 edges" is a measurement.
+> - **To compare changes.** Change the CPU governor, pin the thread to a core, try PREEMPT_RT later, or run under load — I re-run the same 10,000 edges and compare p95. If p95 moves, the change mattered. If only max moves, it was one spike.
+> - **To catch problems I cannot see in code.** The 6.38 ms spike and the 3 dropped edges in Run 3 do not show up in the source code. They only show up by measuring. That is the whole point of this driver.
+>
+> What these numbers are **not** useful for: they do not tell you how fast the pin edge reaches the CPU, how fast your userspace program reacts, or how much work the system can do per second. They measure one thing only — hard IRQ to threaded handler — and that one thing is what they are good for.
 
 - **Load / unload:** 100 out of 100 clean `insmod` / `rmmod` cycles.
 - **Bad ioctl:** unknown command returns `ENOTTY` (errno 25).
@@ -183,24 +220,11 @@ Other checks, all on the final simplified build unless noted:
 
 ## ⚠️ 7. Limitations & Open Unknowns
 
-1. **What is measured:** hard-IRQ timestamp → threaded-handler start, inside the kernel. Not true pin-edge to handler latency — that needs a shared external timestamp or a scope.
-2. **Dropped edges:** under `IRQF_ONESHOT`, edges that arrive while the line is masked can be merged or dropped before the hard handler runs. Edges that arrive while a sample is still pending count as `dropped` and do not overwrite the timestamp. Seen: `dropped=3` in Run 3 with a 6.38 ms spike, `dropped=1` in the 1 kHz soak. The exact cause of the 6.38 ms spike was not traced.
-3. **Loaded median is lower, and I do not know why:** median was 5.2 µs under load and 88–356 µs unloaded. C-states, clock speed, and preemption are possible reasons. None of them were logged, so this is a guess, not a finding.
-4. **PA6 did not work, root cause unknown:** the first STM32 wiring used PA6 and got 0 edges. Moving to PA8 fixed it. The PA6 problem was not isolated — this is a workaround, not a fix.
-5. **One instance only:** the miscdevice name is fixed. A second DT node with the same compatible string would fail to register.
-6. **L4T 4.9 only:** written for Jetson Nano L4T R32.7.6 (`4.9.337-tegra`), not mainline Linux.
-
-### Why `evidence/` is not in this repo
-
-The raw capture files were kept out on purpose. Terminal output leaks personal details — your username, hostname, home folder path, and the exact DTB filename on your board. If you ever share captures, scrub them first:
-
-- Replace your username and hostname with generic names (`user`, `jetson-nano`).
-- Replace `/home/<you>/...` with `~/...`.
-- Replace the real DTB filename with `<active-dtb>.dtb`.
-- Delete SHA-256 hashes of boot files — they fingerprint your board's files.
-- Delete `.env` entirely. It is gitignored for a reason. Only `.env.example` (with placeholders, no real values) belongs in the repo.
-
-The numbers in section 5 are the results. The captures are proof for yourself, not something to publish with your username in every line.
+1. **What I measure:** hard-IRQ timestamp → threaded-handler start, inside the kernel. Not true pin-edge to handler latency — that needs a shared external timestamp or a scope.
+2. **Dropped edges:** under `IRQF_ONESHOT`, edges that arrive while the line is masked can be merged or dropped before the hard handler runs. Edges that arrive while a sample is still pending count as `dropped` and do not overwrite the timestamp. I saw: `dropped=3` in Run 3 with a 6.38 ms spike, `dropped=1` in the 1 kHz soak. I did not trace the exact cause of the 6.38 ms spike.
+3. **Loaded median is lower, and I do not know why:** median was 5.2 µs under load and 88–356 µs unloaded. C-states, clock speed, and preemption are possible reasons. I did not log any of them, so this is a guess, not a finding.
+4. **One instance only:** the miscdevice name is fixed. A second DT node with the same compatible string would fail to register.
+5. **L4T 4.9 only:** I wrote this for Jetson Nano L4T R32.7.6 (`4.9.337-tegra`), not mainline Linux.
 
 ## 🎓 8. Skills Demonstrated
 
