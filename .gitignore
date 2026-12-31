@@ -33,9 +33,9 @@ modules.order
 boot-base.dts
 jetson-irq-driver/evidence/
 jetson-irq-driver/userspace/gil_reader
-latency/.settings/
-latency/Debug/
-latency/Release/
+irq_generator/.settings/
+irq_generator/Debug/
+irq_generator/Release/
 live.dts
 merged*.dts
 Thumbs.db

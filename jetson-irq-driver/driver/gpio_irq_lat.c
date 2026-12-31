@@ -21,7 +21,6 @@
 #include <linux/spinlock.h>
 #include <linux/string.h>
 #include <linux/types.h>
-#include <linux/uaccess.h>
 #include <linux/vmalloc.h>
 
 #include "gpio_irq_lat.h"

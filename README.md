@@ -102,7 +102,7 @@ LATENCY_DRIVER/
 │   └── stage0/
 │       ├── hello.c            # Minimal hello.ko toolchain check
 │       └── Makefile
-└── latency/                   # STM32F446RE CubeIDE stimulus project
+└── irq_generator/             # STM32F446RE CubeIDE stimulus project
     ├── Core/                  # Stimulus firmware (PA8, TIM2, USART2)
     ├── Drivers/               # CMSIS + STM32F4xx HAL
     ├── latency.ioc            # CubeMX pinout / clock config
@@ -215,7 +215,7 @@ Each number is the time from the hard IRQ handler to the threaded handler starti
 - **rmmod while open:** refused, module is in use.
 - **Reboot:** DT node and device come back after reboot.
 - **Clean-room build:** 1,000 / 1,000 edges from a fresh checkout (pre-simplification).
-- **Style:** `checkpatch.pl` 0 errors, 0 warnings (458 + 10 lines). `W=1` and `-Wall -Wextra -O2` clean in project code.
+- **Style:** `checkpatch.pl` 0 errors, 0 warnings (457 + 10 lines). `W=1` and `-Wall -Wextra -O2` clean in project code.
 
 ## ⚙️ 6. Interface
 
@@ -236,7 +236,7 @@ Each number is the time from the hard IRQ handler to the threaded handler starti
 
 - Linux kernel modules, platform drivers, device tree overlays
 - Threaded IRQs, hard vs threaded context, `ktime` latency measurement
-- `miscdevice`, `copy_to_user` path via `simple_read_from_buffer`, `ioctl`
+- `miscdevice`, `simple_read_from_buffer` (copies to userspace internally; no direct `copy_to_user` call), `ioctl`
 - Locking: spinlock in IRQ context, mutex in process context, lock ordering
 - `kref` lifetime handling for unbind-while-open
 - Userspace C: `open` / `read` / `ioctl`, device files
